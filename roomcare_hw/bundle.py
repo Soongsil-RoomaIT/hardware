@@ -3,7 +3,12 @@
 from contextlib import ExitStack
 
 from .actuators import DoorCloserServo, ServoButtonDehumidifier, ServoButtonPurifier, WindowActuator
-from .actuators.button_panel import ButtonServoPanel, button_devices
+from .actuators.button_panel import (
+    DOOR_LED_PINS,
+    ButtonServoPanel,
+    button_devices,
+    button_door_closer,
+)
 from .actuators.led import DehumidifierLED, PurifierLED, WindowLED
 from .sensors import (
     CachedSensorReader,
@@ -30,6 +35,8 @@ class HardwareBundle:
     button_panel=True: 버튼 서보 하나(GPIO18)가 창문/공기청정기/제습기 버튼을 모두 누르고,
     누르는 동안 기기별 LED(GPIO17/27/22)를 켠다. window_button/purifier/dehumidifier 로 쓸 기기를 고른다.
     LED 핀이 창문 모터 핀과 겹쳐서 window_motor 와 같이 쓸 수 없다.
+    button_panel 과 door_closer 를 같이 켜면 문 닫기 버튼도 같은 서보로 누르고 LED 는 GPIO26 을 쓴다
+    (문 전용 서보 GPIO13 은 만들지 않음).
     """
 
     def __init__(
@@ -113,10 +120,13 @@ class HardwareBundle:
                 self.actuators[DEHUMIDIFIER] = self._own(DehumidifierLED())
             if window_motor:
                 self.actuators[WINDOW] = self._own(WindowActuator())
+            door_button = button_panel and door_closer
             if button_panel:
-                if window_button or purifier or dehumidifier:
+                if window_button or purifier or dehumidifier or door_button:
                     # 패널은 먼저 등록해서 기기들보다 나중에 닫히게 한다 (ExitStack 은 역순)
-                    panel = self._own(ButtonServoPanel())
+                    panel = self._own(
+                        ButtonServoPanel(led_pins=DOOR_LED_PINS) if door_button else ButtonServoPanel()
+                    )
                     devices = button_devices(
                         panel,
                         window=window_button,
@@ -133,6 +143,8 @@ class HardwareBundle:
                     )
                     for name, device in devices.items():
                         self.actuators[name] = self._own(device)
+                    if door_button:
+                        self.actuators[DOOR] = self._own(button_door_closer(panel, self.door_sensor))
             else:
                 if purifier:
                     self.actuators[AIR_PURIFIER] = self._own(
@@ -142,7 +154,7 @@ class HardwareBundle:
                     self.actuators[DEHUMIDIFIER] = self._own(
                         ServoButtonDehumidifier(initially_on=dehumidifier_initial)
                     )
-            if door_closer:
+            if door_closer and not door_button:
                 self.actuators[DOOR] = self._own(
                     DoorCloserServo(
                         self.door_sensor,

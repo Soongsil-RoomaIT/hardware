@@ -70,8 +70,9 @@ MQ-2는 온습도와 독립적으로 읽고 Edge Agent의 MQTT `sensors.gasDetec
 | 창문 LED | GPIO17 | 11 | GPIO → 330 Ω → LED 긴 다리, 짧은 다리 → GND |
 | 제습기 LED | GPIO27 | 13 | GPIO → 330 Ω → LED 긴 다리, 짧은 다리 → GND |
 | 공기청정기 LED | GPIO22 | 15 | GPIO → 330 Ω → LED 긴 다리, 짧은 다리 → GND |
+| 문 LED | GPIO26 | 37 | GPIO → 330 Ω → LED 긴 다리, 짧은 다리 → GND (`door_closer` 사용 시) |
 
-공용 서보는 요청을 하나씩 처리합니다. [코드의 기본 각도](roomcare_hw/actuators/button_panel.py)는 대기 −20°, 누름 85°로 이동 폭 105°입니다. 실제 기구에 연결하기 전에 이동 범위를 확인하세요. 문 전용 서보용 GPIO13은 현재 배선에서 비워 둡니다.
+공용 서보는 요청을 하나씩 처리합니다. [코드의 기본 각도](roomcare_hw/actuators/button_panel.py)는 대기 −20°, 누름 85°로 이동 폭 105°입니다. 실제 기구에 연결하기 전에 이동 범위를 확인하세요. `button_panel`과 `door_closer`를 같이 켜면 문 닫기 버튼도 같은 서보로 누릅니다. 자석 센서가 문을 열림으로 볼 때만 누르고, 닫힘은 센서로 확인합니다. 이 구성에서는 문 전용 서보(GPIO13)를 만들지 않으므로 GPIO13은 비워 둡니다.
 
 공용 버튼 패널은 GPIO17/27/22를 LED에 사용하므로 같은 핀을 쓰는 L298N 창문 모터나 직접 제어 LED 프로필과 함께 켤 수 없습니다.
 
