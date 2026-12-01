@@ -125,7 +125,9 @@ class HardwareBundle:
                 if window_button or purifier or dehumidifier or door_button:
                     # 패널은 먼저 등록해서 기기들보다 나중에 닫히게 한다 (ExitStack 은 역순)
                     panel = self._own(
-                        ButtonServoPanel(led_pins=DOOR_LED_PINS) if door_button else ButtonServoPanel()
+                        ButtonServoPanel(led_pins=DOOR_LED_PINS)
+                        if door_button
+                        else ButtonServoPanel()
                     )
                     devices = button_devices(
                         panel,
@@ -144,7 +146,9 @@ class HardwareBundle:
                     for name, device in devices.items():
                         self.actuators[name] = self._own(device)
                     if door_button:
-                        self.actuators[DOOR] = self._own(button_door_closer(panel, self.door_sensor))
+                        self.actuators[DOOR] = self._own(
+                            button_door_closer(panel, self.door_sensor)
+                        )
             else:
                 if purifier:
                     self.actuators[AIR_PURIFIER] = self._own(
