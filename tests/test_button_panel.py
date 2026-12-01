@@ -5,9 +5,14 @@ import pytest
 from conftest import FakeServo, wait_for
 
 from roomcare_hw import pins
-from roomcare_hw.actuators.button_panel import ButtonServoPanel, ServoButtonWindow, button_devices
+from roomcare_hw.actuators.button_panel import (
+    ButtonServoPanel,
+    ServoButtonWindow,
+    button_devices,
+    button_door_closer,
+)
 from roomcare_hw.bundle import HardwareBundle
-from roomcare_hw.types import AIR_PURIFIER, DEHUMIDIFIER, WINDOW
+from roomcare_hw.types import AIR_PURIFIER, DEHUMIDIFIER, DOOR, WINDOW
 
 FAST = dict(press_seconds=0.03, settle_seconds=0.03)
 
@@ -48,7 +53,7 @@ class LoggingServo(FakeServo):
 
 def make_panel():
     log = []
-    leds = {name: FakeLed(name, log) for name in (WINDOW, AIR_PURIFIER, DEHUMIDIFIER)}
+    leds = {name: FakeLed(name, log) for name in (WINDOW, AIR_PURIFIER, DEHUMIDIFIER, DOOR)}
     servo = LoggingServo(log)
     panel = ButtonServoPanel(servo=servo, leds=leds)
     log.clear()  # 생성 시 LED off / detach 기록은 빼고 본다
@@ -193,6 +198,42 @@ def test_window_waits_for_feedback_without_pushing_twice():
         panel.close()
 
 
+class FakeDoorSensor:
+    def __init__(self, is_open):
+        self.is_open = is_open
+
+
+def test_door_close_presses_shared_servo_with_door_led():
+    panel, servo, leds, log = make_panel()
+    sensor = FakeDoorSensor(is_open=True)
+    door = button_door_closer(panel, sensor, hold_seconds=0.05, return_seconds=0.03)
+    try:
+        door.set(False)
+        wait_for(lambda: servo.history)
+        sensor.is_open = False  # 버튼을 눌러 문이 닫힘
+        wait_for(lambda: not door.is_moving)
+
+        assert ("on", DOOR) in log and log[-1] == ("off", DOOR)
+        assert servo.history == [85.0, -20.0]
+        assert door.fault is None and door.is_on is False
+        assert not panel.busy
+    finally:
+        door.close()
+        panel.close()
+
+
+def test_door_already_closed_does_not_press():
+    panel, servo, leds, log = make_panel()
+    door = button_door_closer(panel, FakeDoorSensor(is_open=False))
+    try:
+        door.set(False)
+        time.sleep(0.1)
+        assert servo.history == [] and log == []
+    finally:
+        door.close()
+        panel.close()
+
+
 # --- HardwareBundle (gpiozero mock 핀) ----------------------------------------
 
 
@@ -232,6 +273,23 @@ def test_bundle_uses_touch_for_window_and_initial_state_for_purifier(gpio, monke
         touch.drive_low()
         assert hw.actuators[WINDOW].is_on is True
         assert hw.actuators[AIR_PURIFIER].is_on is False
+
+
+def test_bundle_door_closer_uses_button_servo(gpio, monkeypatch):
+    monkeypatch.setattr("roomcare_hw.bundle.RoomSensorReader", lambda **_: _NoSensor())
+    with HardwareBundle(
+        button_panel=True,
+        purifier=True,
+        purifier_initial=False,
+        door_sensor=True,
+        door_magnetic=True,
+        door_verified=True,
+        door_closer=True,
+    ) as hw:
+        assert set(hw.actuators) == {AIR_PURIFIER, DOOR}
+        opened = {name for info in gpio.pins for name in info.names}
+        assert {f"GPIO{pins.BUTTON_SERVO}", f"GPIO{pins.LED_DOOR}"} <= opened
+        assert f"GPIO{pins.DOOR_SERVO}" not in opened  # 문 전용 서보는 만들지 않음
 
 
 @pytest.mark.parametrize(

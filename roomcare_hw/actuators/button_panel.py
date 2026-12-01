@@ -1,4 +1,4 @@
-"""버튼 서보 하나를 창문/공기청정기/제습기가 같이 쓰는 구성.
+"""버튼 서보 하나를 창문/공기청정기/제습기(+ 문 닫기)가 같이 쓰는 구성.
 
 - 어떤 기기 명령이든 서보는 같은 동작(누름 -> 원위치)을 한다.
 - 누르는 동안 그 기기의 LED 가 켜지고, 서보 동작이 끝나면 꺼진다 (어느 기기 버튼인지 표시).
@@ -15,7 +15,7 @@ import threading
 from gpiozero import LED, AngularServo
 
 from .. import pins
-from ..types import AIR_PURIFIER, DEHUMIDIFIER, WINDOW, HardwareFault
+from ..types import AIR_PURIFIER, DEHUMIDIFIER, DOOR, WINDOW, HardwareFault
 from .air_purifier import ServoButtonDehumidifier, ServoButtonPurifier
 
 DEFAULT_LED_PINS = {
@@ -23,6 +23,7 @@ DEFAULT_LED_PINS = {
     AIR_PURIFIER: pins.LED_PURIFIER,
     DEHUMIDIFIER: pins.LED_DEHUMIDIFIER,
 }
+DOOR_LED_PINS = {**DEFAULT_LED_PINS, DOOR: pins.LED_DOOR}
 
 
 class ButtonServoPanel:
@@ -139,6 +140,15 @@ class ServoButtonWindow(ServoButtonPurifier):
     @property
     def state_source(self):
         return "SENSOR" if self._feedback is not None else None
+
+
+def button_door_closer(panel: ButtonServoPanel, door_sensor, **door_kwargs):
+    """문 닫기 버튼도 공용 서보로 누른다. 문이 열려 있을 때만 누르고, 닫힘은 문 센서로 확인한다."""
+    from .door_closer import DoorCloserServo
+
+    options = dict(rest_angle=-20.0, push_angle=85.0, hold_seconds=0.4, return_seconds=0.5)
+    options.update(door_kwargs)
+    return DoorCloserServo(door_sensor, servo=panel.channel(DOOR), **options)
 
 
 def button_devices(

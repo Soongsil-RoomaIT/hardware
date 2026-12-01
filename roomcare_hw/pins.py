@@ -11,12 +11,13 @@ BUTTON_SERVO = 18
 LED_WINDOW = 17
 LED_DEHUMIDIFIER = 27
 LED_PURIFIER = 22
+LED_DOOR = 26  # 공용 서보로 문 닫기 버튼을 누를 때 (button_panel + door_closer)
 
 # SAD v1.4: MC-38 (GPIO23, dry contact to GND), MQ-2 level-shifted DO.
 DOOR_MAGNETIC = 23
 MQ2_DO = 25
 
-# 문 닫기 서보 (하드웨어 PWM 채널이 있는 GPIO13)
+# 문 닫기 전용 서보 (하드웨어 PWM 채널이 있는 GPIO13). button_panel 구성에서는 쓰지 않음
 DOOR_SERVO = 13
 
 # 문 열림 감지 터치센서 (DFR0030/TTP223, 출력 HIGH = 터치됨)
